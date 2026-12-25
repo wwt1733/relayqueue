@@ -1,0 +1,16 @@
+{
+  "database": "PostgreSQL",
+  "duplicateSubmissions": 48,
+  "uniqueJobs": 1,
+  "crashExitCode": 19,
+  "oldAckStatus": 409,
+  "lifecycle": [
+    "ENQUEUED",
+    "CLAIMED",
+    "RETRY",
+    "CLAIMED",
+    "DONE"
+  ],
+  "simultaneousReplayRequests": 24,
+  "replayChildren": 1
+}

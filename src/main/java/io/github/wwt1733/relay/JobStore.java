@@ -82,6 +82,17 @@ public class JobStore {
                 (r,n)->new Stats(r.getString(1),State.valueOf(r.getString(2)),r.getLong(3)));
     }
 
+    public record Worker(String id,long lastSeenMs,long claimed,int active) {}
+    public List<Worker> workers(String lane) {
+        return db.query("""
+                select w.worker_id,w.last_seen_ms,w.claimed,count(t.job_id)
+                from worker_activity w left join task t on t.lane_id=w.lane_id
+                    and t.owner_id=w.worker_id and t.state='RUNNING'
+                where w.lane_id=? group by w.worker_id,w.last_seen_ms,w.claimed
+                order by w.last_seen_ms desc limit 100
+                """,(r,n)->new Worker(r.getString(1),r.getLong(2),r.getLong(3),r.getInt(4)),lane);
+    }
+
     void record(String id,long now,String action,int attempt,String actor,String detail) {
         db.update("insert into task_history(job_id,at_ms,action,attempt,actor,detail) values(?,?,?,?,?,?)",
                 id,now,action,attempt,actor,detail);

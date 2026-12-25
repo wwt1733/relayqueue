@@ -56,8 +56,13 @@ public class JobService {
     @Transactional
     public List<Dispatch> claim(String lane,Pull pull) {
         var config=store.lane(lane,true);
-        if (config.paused()) return List.of();
         long now=store.now();
+        // Registration shares the lane lock, so simultaneous first pulls cannot duplicate a row.
+        if (store.sql().update("""
+                update worker_activity set last_seen_ms=? where lane_id=? and worker_id=?
+                """,now,lane,pull.worker())==0)
+            store.sql().update("insert into worker_activity values(?,?,?,0)",lane,pull.worker(),now);
+        if (config.paused()) return List.of();
         int busy=store.sql().queryForObject("select count(*) from task where lane_id=? and state='RUNNING'",
                 Integer.class,lane);
         int available=Math.min(pull.count(),config.capacity()-busy);
@@ -76,6 +81,9 @@ public class JobService {
             store.record(job.id(),now,"CLAIMED",job.attempts()+1,pull.worker(),"");
             leases.add(new Dispatch(store.job(job.id(),false),token));
         }
+        if (!leases.isEmpty())
+            store.sql().update("update worker_activity set claimed=claimed+? where lane_id=? and worker_id=?",
+                    leases.size(),lane,pull.worker());
         return leases;
     }
 
@@ -93,6 +101,8 @@ public class JobService {
         long now=verify(job,proof);
         long deadline=now+store.lane(job.lane(),false).leaseMs();
         store.sql().update("update task set deadline_ms=?,updated_ms=? where job_id=?",deadline,now,id);
+        store.sql().update("update worker_activity set last_seen_ms=? where lane_id=? and worker_id=?",
+                now,job.lane(),proof.worker());
         return deadline;
     }
 
