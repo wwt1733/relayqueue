@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>RelayQueue 任务调度台</title>
+        <link rel="stylesheet" href="assets/relay.css" />
+        <script defer src="assets/relay.js"></script>
+    </head>
+    <body>
+        <header>
+            <div class="wrap">
+                <div class="brand">
+                    <svg class="mark" aria-hidden="true" viewBox="0 0 36 36">
+                        <rect width="36" height="36" rx="10" fill="#babdff" />
+                        <path
+                            d="M9 11h14M9 18h18M9 25h10"
+                            stroke="#1f2057"
+                            stroke-linecap="round"
+                            stroke-width="3"
+                        />
+                        <circle cx="27" cy="25" r="3" fill="#1f2057" /></svg
+                    ><b>RelayQueue</b>
+                </div>
+                <span class="subtitle">分布式调度台</span><small class="push" id="fresh">正在连接</small
+                ><button id="login">访问密钥</button>
+            </div>
+        </header>
+        <main class="wrap">
+            <div class="mast">
+                <div>
+                    <div class="kicker">Job orchestration</div>
+                    <h1>任务监控</h1>
+                    <div class="cluster">
+                        <span class="muted">队列</span
+                        ><select id="lane" aria-label="队列"></select
+                        ><span class="pill" id="health"></span><span class="muted small" id="limits"></span>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="toggle">暂停领取</button><button id="plan">定时计划</button
+                    ><button id="demo">故障演练</button><button class="primary" id="add">＋ 提交任务</button>
+                </div>
+            </div>
+            <p id="error" role="alert" class="error" hidden></p>
+            <div class="cards" id="stats"></div>
+            <div class="layout">
+                <div class="stack">
+                    <section class="panel">
+                        <div class="ph between">
+                            <h2>任务队列</h2>
+                            <div class="actions">
+                                <select id="filter" aria-label="任务状态">
+                                    <option value="">全部状态</option></select
+                                ><button id="refresh">刷新</button>
+                            </div>
+                        </div>
+                        <div class="scroll table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>请求编号</th>
+                                        <th>处理器</th>
+                                        <th>状态</th>
+                                        <th>尝试次数</th>
+                                        <th>更新于</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rows"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <section class="panel">
+                        <div class="ph between">
+                            <h2>执行节点</h2>
+                            <span class="small muted">以最近一次领取或心跳为准</span>
+                        </div>
+                        <div id="workers"></div>
+                    </section>
+                    <section class="panel" id="plans" hidden>
+                        <div class="ph between"><h2>定时计划</h2></div>
+                        <div id="schedules" class="pad"></div>
+                    </section>
+                </div>
+                <aside class="panel">
+                    <div class="ph between">
+                        <h2>执行详情</h2>
+                        <span id="state"></span>
+                    </div>
+                    <div class="pad" id="detail"><p class="empty">选择一项任务查看执行历史</p></div>
+                </aside>
+            </div>
+            <footer>每 3 秒刷新，显示最近 60 项任务。故障演练仅写入 demo 队列，使用合成的交付回执。</footer>
+        </main>
+        <dialog id="auth">
+            <form id="access">
+                <h2>连接服务</h2>
+                <label
+                    >访问密钥<input
+                        type="password"
+                        id="secret"
+                        autocomplete="off"
+                        placeholder="本机免密模式可留空"
+                /></label>
+                <p class="muted small">密钥仅保存在当前页面内存，刷新页面后清除。</p>
+                <div class="actions">
+                    <button type="button" id="cancel">取消</button
+                    ><button type="submit" class="primary push">连接</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="create">
+            <form id="newJob">
+                <h2>提交交付记录</h2>
+                <label
+                    >请求编号<input
+                        id="requestKey"
+                        required
+                        pattern="[A-Za-z0-9][a-zA-Z0-9._:]{0,79}" /></label
+                ><label
+                    >业务单号<input
+                        id="business"
+                        required
+                        maxlength="80"
+                        pattern="[A-Za-z0-9][a-zA-Z0-9._:]{0,79}" /></label
+                ><label>交付内容<input id="content" required value="仓库已签收" maxlength="200" /></label>
+                <label
+                    >延迟秒数<input type="number" id="delay" min="0" max="86400" value="0" required
+                /></label>
+                <div class="actions">
+                    <button type="button" data-close="create">取消</button
+                    ><button class="primary push" type="submit">提交</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="scheduler">
+            <form id="planForm">
+                <h2>创建分片汇总计划</h2>
+                <label>计划名称<input id="planId" pattern="[A-Za-z0-9][a-zA-Z0-9._]{0,62}" required /></label
+                ><label>Cron 表达式（秒至星期）<input id="cron" value="0 */15 * * * *" required /></label
+                ><label>时区<input id="zone" value="Asia/Shanghai" required /></label
+                ><label>分片数<input id="shards" type="number" min="1" max="32" required value="4" /></label>
+                <p class="muted small">每次触发按回执来源编号分片，统计已写入的回执数量。</p>
+                <div class="actions">
+                    <button type="button" data-close="scheduler">取消</button
+                    ><button type="submit" class="primary push">创建计划</button>
+                </div>
+            </form>
+        </dialog>
+    </body>
+</html>

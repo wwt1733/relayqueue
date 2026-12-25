@@ -7,5 +7,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @EnableScheduling
 public class RelayApplication {
-    public static void main(String[] args) { SpringApplication.run(RelayApplication.class, args); }
+
+    public static void main(String[] args) {
+        SpringApplication.run(RelayApplication.class, args);
+    }
 }

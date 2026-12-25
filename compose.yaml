@@ -1,0 +1,57 @@
+x-store: &store
+  DATABASE_URL: jdbc:postgresql://postgres:5432/relay
+  DB_USER: relay
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?run python checks/setup_env.py}
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *store
+      PORT: 8112
+      BIND_ADDRESS: 0.0.0.0
+      API_KEY: ${API_KEY:?missing operator key}
+      WORKER_KEY: ${WORKER_KEY:?missing worker key}
+      DEMO_WORKER: "false"
+    ports: ["127.0.0.1:8112:8112"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8112"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  worker:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    read_only: true
+    tmpfs: ["/tmp"]
+    stop_grace_period: 30s
+    environment:
+      <<: *store
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      WORKER_LANE: demo
+      DEMO_WORKER: "true"
+      SCHEDULERS: "false"
+      DB_POOL: 6
+      WORKER_THREADS: 3
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: relay
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run python checks/setup_env.py}
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+volumes:
+  database:
