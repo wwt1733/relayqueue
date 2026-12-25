@@ -1,0 +1,16 @@
+{
+  "database": "PostgreSQL",
+  "jobs": 240,
+  "workerProcesses": 4,
+  "laneCapacity": 12,
+  "attemptsByWorker": [
+    70,
+    70,
+    69,
+    64
+  ],
+  "retries": 33,
+  "done": 229,
+  "dead": 11,
+  "elapsedSecondsIncludingSetupAndIdle": 5.02
+}
